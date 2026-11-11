@@ -525,6 +525,9 @@ jobs:
       - name: Press the node fixture, run the package, emit the recipe
         run: TEBAKO_CLI="$TOOLS_DIR/tebako" tools/press_loop press/hello-node "hello from a pressed node project"
 
+      - name: Press the python fixture, run the package, emit the recipe
+        run: TEBAKO_CLI="$TOOLS_DIR/tebako" tools/press_loop press/hello-python "hello from a pressed python project"
+
   installer-msi:
     # The Windows MSI container for hello-ruby, one leg per composition
     # (Tebakofile installers:). The environment is the Azure OIDC
