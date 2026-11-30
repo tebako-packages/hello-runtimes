@@ -11,7 +11,7 @@ version: "1.0.15"               # every payload in the suite versions together
 # trust-anchor pattern: a drifted byte is a pin mismatch, named).
 tools:
   repo: "tamatebako/tebako"
-  release: "v2.8.87"           # v2.8.60 makes an image's symlink entry
+  release: "v2.8.88"           # v2.8.60 makes an image's symlink entry
                                # readable through the C ABI (spec 11 §9:
                                # lstat reports it, readlink returns the
                                # target, stat/open follow through the mount
@@ -24,30 +24,30 @@ tools:
                                # host-gated lazy wire (tebako#853)
   sha256:
     linux-gnu-x86_64:
-      tebako:    "c9d9d0d1285735cb10ad006bee776cfe50c1c42cec980c2bc18cb7913f6c6d62"
-      tfs:    "30bf19d50a3985551ce55816ac530d24800d4d08ce4baac50550b93dd137dfa7"
-      shim:    "8d444e4ccff4739bcd8d7348ae965dea1984455763cfe9f067fffb8461727040"
-      pkg:    "f654d4cb3ac2878502926c7c6d8f6c0e94346a92c4a2e003ac50157024e2df09"
+      tebako:    "8fe79ae5aedb39dbe65a7ddb1707f8bd62899bf7886f49fba5522b08feb16b4e"
+      tfs:    "46a7bbf6da51155a153a28df2e6ff7264ec2652d798def90fa946a94f34f0e9b"
+      shim:    "96d6ad370ed4821e5d6241b234261ba946244eb4d71107f0f82fa925cc92330c"
+      pkg:    "7d420e2d1018087120d2044e258633dd2352c73888b9b5ecfc449eb6b98b665b"
     linux-gnu-arm64:
-      tebako:    "39fe8d6d14958cf6f8376eca8c2f08ec7a1b94d061595e6e86c2bf6889a6581f"
-      tfs:    "27e4c16762c1d15cc1edfb9c1cf0edf52aa761ce3c51d03f3cc032e22cb39574"
-      shim:    "c0cf89e232c9e4c63fdbe65e3f0c06fb77cd07fd6bd12acfac0f9fe45fa02822"
-      pkg:    "abf89cc68668b4a43fe6aed2d98a79af0c7834b9646890305270207bb3c462e1"
+      tebako:    "7dca8d9f33215bfa5ba0ddb3dc799d84000b1f0cf6935be5fa1b17598607b9e0"
+      tfs:    "83705391f936a88716d69041c45b1781b046e3611293934694537f2ed5955af1"
+      shim:    "67fc1cd7b04199a45ce3465bd6a125217608f14cf6969934f32b50d1087b5293"
+      pkg:    "ad2a3114f7dac1255919d58948d6442a8c0d27147e273a8df19079202a0bbd11"
     macos-x86_64:
-      tebako:    "a82d97aeb401bd188eaeb17c6df88452a19f90c6b43ad1288732d6862e26dbbf"
-      tfs:    "c8dd68434362efde62b1d5d55820b74cfb0fa4081d1d7734f68f86946c6fc12e"
-      shim:    "110dfee783d19f44cdbd45813bb83f9fddd73a3417d87b52613490a9eff060bf"
-      pkg:    "ba1436ae27f0e75e8c80601ce3c748ad2811ceeeef3bb457b63afc84e4fe1c0c"
+      tebako:    "ff940a361787f7479b15c0271fb4044b76c355b4249dcf035d806d866e7c2c80"
+      tfs:    "24a16ab942ba400888310a11a7a74a9f2803568a5c76993fdf1a19c27614057f"
+      shim:    "78ec851f9db121993074d10f37e66ed77edb85710c4ffc6968ab0b37338555ab"
+      pkg:    "f18e0f119286990a08a072e6f2996ae0c8288d04ba36fdf648dda8f026629dbf"
     macos-arm64:
-      tebako:    "59dc21e73eaea29d82d323b665be87b73610dbf5361ad5f63c635be7ff2b60d9"
-      tfs:    "75e54a53f88456dde008c7d9cf64e626897b89c64bf1b3c0e4466b6274377d60"
-      shim:    "8cc87b2ca00bb6bb269a4cf3700810ebd82951de5a8b5a40703a5fabf59b19cd"
-      pkg:    "3847b5ecb7d95e0564d35484f3efe4b618500881473b9762d1e0af1a205ecb53"
+      tebako:    "57c1528e1d78c1884b62455ed23e03522551b91f7f4cd4bc897aa2f6d4c74191"
+      tfs:    "efecb0560624ce27d1bd3ead0b00f72f50e239f17a567c6d7a8540c64e965aae"
+      shim:    "fce48a626a24c2aa5e1fdd158ea5db74e16a291a6e51daf995ab5af0e234319a"
+      pkg:    "6724447c1f6092e0d6609ebfcfc39b2a7f638d22181897e1a8f86dfb675852cf"
     windows-ucrt64:
-      tebako:    "730236f06d26fb87d52067503ada85e79e86663a90a3d8a97eae81fab6eee6e6"
-      tfs:    "8bb8234de3ae7a9d8b1781114956166fbba3baddd2b8d92b4f780090c4722391"
-      shim:    "f8b6fccb72e45adbad7e873c7bc5127693ac08562f44f41e60cb0e3da27a1e9f"
-      pkg:    "517d2e46109f3a78681558ceffd7034e2fd5921b1e69513dcb24fd69acda03e3"
+      tebako:    "2fb51106941a17911dbab49d33a4edaf2177d563757a4f6a36177eb24ceb27f6"
+      tfs:    "d8c98417d0c0019c89692e35135dcc6f53cdc8913aaddfae6e63475609d670f7"
+      shim:    "98b072a2a750fbf6cbd4f7f3bf60079afeaa79ff00e6fd1eca389d158074bd1a"
+      pkg:    "6e4c3dd632a88d24b526d91af5ef351d6677b87d59d967a3b427ba8eca2b8950"
 # The apps. Each names its runtime FACTORY + the exact runtime line(s)
 # the legs stage (release channel only — run-artifacts stay a factory
 # debug channel). hello-ruby stages BOTH published ruby lines: one
