@@ -17,7 +17,7 @@ both payload images and OS-native installers.
 | `hello-php` | tebako-runtime-php | `>= 8.4, < 9.0`, implementation-pinned to `php` | linux-gnu x86_64, macOS ×2 (the census musl pairs carry no legs here) |
 | `hello-julia` | tebako-runtime-julia | `>= 1.13, < 2.0`, implementation-pinned to `julia` | linux-gnu x86_64, macOS ×2, windows-ucrt (the factory's four) |
 | `hello-r` | tebako-runtime-r | `>= 4.6, < 5.0`, implementation-pinned to `r` | linux-gnu x86_64, macOS ×2 |
-| `hello-dotnet` | tebako-runtime-dotnet | `>= 10, < 11`, implementation-pinned to `dotnet` | active (v2.8.83 since 2026-11-26) |
+| `hello-dotnet` | tebako-runtime-dotnet | `>= 10, < 11`, implementation-pinned to `dotnet` | active — the pin rides the v2.8.86 line (joined on the factory's first publish 2026-11-26) |
 
 The `linux-musl` legs are the musl dispatch tier (tebako#1169): the
 build leg's whole acceptance — payload build, sha256-verified runtime
@@ -79,8 +79,9 @@ dispatch path, or a signing surface regressed.
   tebako-runtime-r#6); the v0.1.1 pairs carry the grant and the macOS
   legs run the full set. `hello-dotnet` joined 2026-11-26 on the
   factory's first publish (v2.8.83 — the registry renders the engine
-  key and both installed-pair acceptance legs pass): the bare
-  `--version` probe runs on every covered triplet.
+  key and both installed-pair acceptance legs pass; the pin rolls with
+  the factory's line, v2.8.86 today): the bare `--version` probe runs
+  on every covered triplet.
 - **Shard-model runtime staging.** `tools/stage_runtime` consumes the
   factories' per-leg shard releases (manifest shards + per-asset
   sidecars + `.asc`), verifies every staged byte three ways, and derives
@@ -113,7 +114,8 @@ dispatch path, or a signing surface regressed.
   jruby/truffleruby are deliberate skip gates — their factory registries
   carry no `engine:` discovery key today, so the engine surface answers
   69 by design; the gate flips red when a factory renders the key.
-  dotnet rides its own arm since 2026-11-26 (v2.8.83): the factory
+  dotnet rides its own arm since 2026-11-26 (the factory's first
+  publish was v2.8.83; the pin rides the v2.8.86 line): the factory
   publishes and the registry renders the engine key, so the surface
   runs the bare `--version` probe on every triplet the arm covers.
 

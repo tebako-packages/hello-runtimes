@@ -253,7 +253,7 @@ apps:
     # engine key; both installed-pair acceptance legs green). The pin
     # keys the composite version's two segments: the SDK line and the
     # factory's release line (the registry's composite spelling is
-    # 10.0.404-2.8.83). Platforms are the published triplets the suite
+    # 10.0.404-2.8.86). Platforms are the published triplets the suite
     # has a runner tier for — the factory also ships linux-musl x86_64
     # and windows-ucrt-arm64; this suite has neither tier. The payload
     # shape mirrors the java arm: the leg compiles the app's own source

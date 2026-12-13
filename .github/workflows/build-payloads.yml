@@ -99,12 +99,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up the hosted .NET SDK 10 (dotnet legs only — dormant until the factory publishes)
+      - name: Set up the hosted .NET SDK 10 (dotnet legs only)
         # The dotnet app's payload is a framework-dependent dll compiled
-        # from its own source (audience law 3, the java arm's class). No
-        # dotnet legs exist while the arm is dormant (the Tebakofile
-        # entry's platforms list is empty) — the step is declared with the
-        # arm so the activation is the platforms flip alone.
+        # from its own source (audience law 3, the java arm's class) —
+        # the legs exist since the arm's 2026-11-26 activation (the
+        # Tebakofile entry's platforms list carries the four covered
+        # triplets).
         if: matrix.engine == 'dotnet'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
         with:

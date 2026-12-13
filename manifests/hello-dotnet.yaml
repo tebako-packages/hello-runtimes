@@ -1,7 +1,7 @@
 schema_version: 1
 # Payload manifest for hello-dotnet (spec 03 §2.2; filled by tools/build).
-# The arm is ACTIVE since 2026-11-26 (the dotnet factory's first publish,
-# v2.8.83 — the Tebakofile entry carries the pin).
+# The arm is ACTIVE since 2026-11-26 (the dotnet factory's first publish
+# was v2.8.83; the Tebakofile entry pins the v2.8.86 line).
 identity:
   schema_version: 1
   kind: app
