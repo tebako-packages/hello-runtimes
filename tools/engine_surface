@@ -23,13 +23,10 @@
 #     the payload dispatch path by design (the owner compose is not the
 #     runtime-own wire). When a factory renders the engine key this arm
 #     flips red ON PURPOSE — replace the gate with the real dispatch arm
-#     then (never silence it). `tebako run dotnet` → 69 TODAY likewise:
-#     the dotnet factory's first publish is pending (no release, no
-#     registry rows — and the dormant hello-dotnet arm keeps its factory
-#     out of --engine-registries, so the leg never even configures the
-#     ref). The gate flips red the day the publish lands AND the
-#     Tebakofile arm's platforms flip joins the factory to the list —
-#     replace it with the real dispatch arm then.
+#     then (never silence it). `tebako run dotnet` ran that gate's
+#     course: the factory published (v2.8.83, 2026-11-26) and the arm
+#     below is the real dispatch arm the gate asked for — the bare
+#     `--version` probe on every triplet the arm covers.
 #   * The census engines (php, julia, r — the v0.1.x census wave): bare
 #     form + a real script probe each, platform-gated to the triplets the
 #     factories publish (php/r ship no windows and no gnu-arm64 pair;
