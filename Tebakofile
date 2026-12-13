@@ -33,6 +33,16 @@ tools:
       tfs:    "ee0abbb566860a50358d493563a8a611a6db24bbff43aa3fdb27c88751f1b6d9"
       shim:    "837a9c9b1c82ff3633aa8a4e1dbafea12498a7f93a54b9fdfcde5b2c72bc3ed3"
       pkg:    "f10831ca724c8f1dc475a6a6018279f9c9945c707decf7e9c0a9086ce00291aa"
+    linux-musl-x86_64:
+      tebako:    "9455bfe1f36ccb9ca9072a9ae001f1a380a1b0327f87871c1e1c040a79a41a56"
+      tfs:    "a28183aa8410a99d20169de3f02b7db04786811b2a9a5a053745b46c84749501"
+      shim:    "f535173d7affe29731776fd43b37a2942f042036808b166ec50667a46c54d9e4"
+      pkg:    "c794d3b831bc44783a68de872f95dbf16b348bc2b9c8eb9732086c62536d5cb9"
+    linux-musl-arm64:
+      tebako:    "34f79e8c1699023e0256252dfade48336fa2ea0c67446503c88f7e8ac8ee4387"
+      tfs:    "816cbb1b71003be1b00f48659f8167863e9d3e74ddd081b256095dffefa9d1cc"
+      shim:    "3d95837b531af4872fdf7cf9f2f31129b2b1dfae92eb6b2b09a77259a230d07b"
+      pkg:    "7a03491c9c0c169ffebc7ad70442f6f413227ee965ddf6837cb8e1014c6b4c4a"
     macos-x86_64:
       tebako:    "79c07944cbcacc8b8fd9bae0c9a7830ee008319829916d0bf01d1e8b0a9e7923"
       tfs:    "684b8757a08d5e493b7be5f9602421eaaeb8b09e006ba36fa492fbb88d159742"
@@ -60,6 +70,10 @@ apps:
       - {version: "4.0.7",  tebako: "0.16.32", release: "v0.16.32-ruby4.0"}
       - {version: "3.3.12", tebako: "0.16.32", release: "v0.16.32-ruby3.3"}
     platforms: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-macos, aarch64-macos, x86_64-windows-ucrt]
+    # The musl dispatch tier (tebako#1169): both pinned lines carry musl
+    # pairs since the ≤0.16 era, so the musl legs ride `runtimes` verbatim.
+    musl:
+      platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-python:
     engine: python
     factory: tamatebako/tebako-runtime-python
@@ -71,6 +85,15 @@ apps:
     # PAYLOAD run has not been proven — the platform joins this app's
     # matrix when that acceptance exists.
     platforms: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-macos, aarch64-macos]
+    # The musl dispatch tier (tebako#1169): the pinned v0.3.3 line HAS
+    # musl pairs, but its musl exe dynamically links libintl.so.8 (the
+    # static-gettext fix — tebako-runtime-python#55's windows arm —
+    # reached the musl legs only by v0.3.6), so the musl legs ride the
+    # first self-contained musl line, same language version.
+    musl:
+      runtimes:
+        - {version: "3.14.7", tebako: "0.3.6", release: "v0.3.6"}
+      platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-java:
     engine: java
     factory: tamatebako/tebako-runtime-openjdk
@@ -80,6 +103,14 @@ apps:
     # macos-arm64, windows-ucrt64) — aarch64-linux and x86_64-macos legs
     # join when the factory ships those packages.
     platforms: [x86_64-linux-gnu, aarch64-macos, x86_64-windows-ucrt]
+    # The musl dispatch tier (tebako#1169): the gnu-era pin (v2.7.0)
+    # predates the factory's musl pairs — musl starts on the v2.8.28 line
+    # under the flavor-infix stem grammar — so the musl legs ride the
+    # current musl-published temurin line instead of the gnu pin.
+    musl:
+      runtimes:
+        - {version: "21.0.12.1", tebako: "2.8.85", release: "v2.8.85"}
+      platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-jruby:
     engine: ruby
     factory: tamatebako/tebako-runtime-jruby
@@ -96,6 +127,17 @@ apps:
     # universal env image; the wrapper exe per platform) — further legs
     # join when the factory ships them.
     platforms: [x86_64-linux-gnu, aarch64-macos]
+    # The musl dispatch tier (tebako#1169): the same runtime-on-runtime
+    # composition on the musl-published lines — the v2.5.0 pin predates
+    # jruby's musl exes (v2.8.60) and the owner pin predates musl entirely
+    # (v2.8.28+) — so the tier carries its own line pair.
+    musl:
+      runtimes:
+        - version: "10.1.1.0"
+          tebako: "2.8.60"
+          release: "v2.8.60"
+          owner: {engine: java, implementation: temurin, version: "21.0.12.1", tebako: "2.8.85", release: "v2.8.85", factory: tamatebako/tebako-runtime-openjdk}
+      platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-truffleruby:
     engine: ruby
     factory: tamatebako/tebako-runtime-truffleruby
@@ -106,7 +148,8 @@ apps:
         release: "v2.5.0"
         owner: {engine: java, implementation: graalvm, version: "25.0.4.1", tebako: "2.7.0", release: "v2.7.0", factory: tamatebako/tebako-runtime-openjdk}
     # The truffleruby factory ships linux-gnu-x86_64 + macos-arm64 (jvm
-    # mode) today.
+    # mode) today. No musl tier: the factory's musl legs stay parked on
+    # the upstream fix (tebako-runtime-truffleruby#5).
     platforms: [x86_64-linux-gnu, aarch64-macos]
   hello-node:
     # The first wrapper-exe JS engine arm: the runtime pair dispatches
@@ -120,6 +163,17 @@ apps:
       # POSIX legs' PATH-trap acceptance rides exactly this line.
       - {version: "24.22.0", tebako: "2.8.48", release: "v2.8.48"}
     platforms: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-macos, aarch64-macos, x86_64-windows-ucrt]
+    # The musl dispatch tier (tebako#1169): aarch64 only. The pinned
+    # v2.8.48 line's x86_64 musl pair ships a bin/node that dynamically
+    # links libstdc++.so.6 + libgcc_s.so.1 (readelf -d on the env image's
+    # interpreter — v2.8.75's is identical): the wrapper boots but the
+    # interpreter cannot relocate on a musl host without a C++ runtime,
+    # exactly bun's failure class. The arm64 pair's bin/node needs only
+    # libgcc_s beyond libc, which the leg host carries (the apk toolchain's
+    # ruby pulls libgcc). x86_64 rejoins the day the factory ships a
+    # self-contained musl pair.
+    musl:
+      platforms: [aarch64-linux-musl]
   hello-bun:
     # The TS-native headline: the entry IS TypeScript (/app/cli.ts) — bun
     # transpiles it in-process at dispatch, no compile step anywhere.
@@ -128,6 +182,15 @@ apps:
     runtimes:
       - {version: "1.4.3", tebako: "2.8.47", release: "v2.8.47"}
     platforms: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-macos, aarch64-macos, x86_64-windows-ucrt]
+    # No musl tier for bun today: every published musl pair (checked
+    # v2.8.47 and v2.8.75) ships a bin/bun that dynamically links
+    # libstdc++.so.6 — the pair boots its wrapper but the interpreter
+    # cannot relocate on a bare musl host (Error relocating ...:
+    # _ZSt20__throw_system_errori: symbol not found). The legs join when
+    # the factory ships a self-contained musl pair; masking the gap with
+    # a host-side apk libstdc++ would false-green the parity arm.
+    # musl:
+    #   platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-php:
     # The first census-runtime arm (the v0.1.0 census wave): php 8.4 on
     # the linked-pattern pair (the driver-linked interpreter exe + the
@@ -143,8 +206,9 @@ apps:
     # preload-shim re-exec ran shimless on macOS 14 and FILE dispatch
     # died ("Could not open input file" — tamatebako/tebako-runtime-php#7);
     # v0.1.1 carries the grant (verified locally: is_dir('/__tfs__') is
-    # true and the mounted script runs). The musl pairs have no runner
-    # tier in this suite; no windows pair exists.
+    # true and the mounted script runs). The census musl pairs carry no
+    # legs in this suite (the musl dispatch tier covers the primary
+    # runtimes); no windows pair exists.
     platforms: [x86_64-linux-gnu, x86_64-macos, aarch64-macos]
   hello-julia:
     # julia 1.13 on the wrapper-pattern pair (the launcher exe + the
@@ -174,8 +238,8 @@ apps:
     # tamatebako/tebako-runtime-r#5; the source fix merged as
     # tebako-runtime-r#6 after the v0.1.0 publish). v0.1.1 carries the
     # grant (verified locally: the -e base-package probe prints). The
-    # musl pairs have no runner tier in this suite; no windows pair
-    # exists.
+    # census musl pairs carry no legs in this suite (the musl dispatch
+    # tier covers the primary runtimes); no windows pair exists.
     platforms: [x86_64-linux-gnu, x86_64-macos, aarch64-macos]
   hello-dotnet:
     # The .NET SDK arm — DECLARED, DORMANT: the factory's six legs
@@ -273,6 +337,12 @@ ci:
     x86_64-macos: "macos-15-intel"   # macos-15 itself is arm64; Intel legs need the -intel label
     aarch64-macos: "macos-latest"
     x86_64-windows-ucrt: "windows-2022"
+  # The musl tier's runner labels (tebako#1169): GitHub ships no musl
+  # runner, so the musl-dispatch job runs these legs in an alpine:3.21
+  # container on the gnu runner of the same arch.
+  musl_hosts:
+    x86_64-linux-musl: "ubuntu-22.04"
+    aarch64-linux-musl: "ubuntu-22.04-arm"
 
 # Signing (spec 09 §9): on tag pushes the publish step signs every
 # payload image with the CI signing subkey of the tamatebako root (org

@@ -14,8 +14,13 @@
 #                  monolithic manifest.json / SHA256SUMS.txt are no longer
 #                  release assets. Shards are enumerated with
 #                  `gh release view --json assets` and selected on the
-#                  pin's EXACT version plus its variant suffixes, dual-
-#                  era (^tebako-runtime-<tbver>-(<engine>-)?<pin>(-[a-z0-9]+)?-<hostid>\.manifest\.json$).
+#                  pin's EXACT version plus its variant suffixes, tri-
+#                  era (^tebako-runtime-<tbver>-(<infix>-)?<pin>(-[a-z0-9]+)?-<hostid>\.manifest\.json$)
+#                  where the optional infix is the engine (tebako#716's
+#                  <lang> segment) or the IMPLEMENTATION flavor (the
+#                  openjdk factory's ≥ v2.8.28 lines: temurin-/graalvm- —
+#                  the shard's own `implementation` facet arbitrates in
+#                  the parity check, never this regex).
 #                  Every staged byte is verified THREE ways: sidecar ↔
 #                  staged bytes ↔ the shard's own digest fields, plus the
 #                  filename identity (a divergence anywhere is a named
@@ -134,18 +139,25 @@ case "$CHANNEL" in
         || die "cannot enumerate $FACTORY_REPO release $RELEASE_TAG"
     fi
     re_escape() { printf '%s' "$1" | sed 's/[].[\*^$]/\\&/g'; }
-    # The engine name (the new-era shard grammar's <lang> infix) comes
-    # from the factory repo basename — openjdk's packages name it `java`.
+    # The engine name (the engine-era shard grammar's infix) comes from
+    # the factory repo basename — openjdk's packages name it `java` (the
+    # >= v2.8.28 lines carry the implementation flavor there instead; the
+    # parity check derives that spelling from the shard's own facet).
     ENGINE_HINT="${FACTORY_REPO##*/}"; ENGINE_HINT="${ENGINE_HINT#tebako-runtime-}"
     [ "$ENGINE_HINT" = "openjdk" ] && ENGINE_HINT=java
     SHARDS="$REL_DL/.shards"
     : > "$SHARDS"
     for host_id in $HOST_IDS; do
-      # Dual-era grammar (tebako#716): the ≤0.16-era shards spell
-      # tebako-runtime-<tb>-<lv>-<host>; the new era inserts the engine —
-      # tebako-runtime-<tb>-<lang>-<lv>-<host>. Accept both; the shard's
-      # own fields arbitrate (the parity check recomposes the stem).
-      re="^tebako-runtime-$(re_escape "$RT_TEBAKO")-($(re_escape "$ENGINE_HINT")-)?$(re_escape "$RT_V")(-[a-z0-9]+)?-$(re_escape "$host_id")\.manifest\.json\$"
+      # Tri-era grammar (tebako#716 + the flavor infix): the ≤0.16-era
+      # shards spell tebako-runtime-<tb>-<lv>-<host>; the engine era
+      # inserts the engine — tebako-runtime-<tb>-<lang>-<lv>-<host>; the
+      # flavor era (openjdk ≥ v2.8.28) inserts the IMPLEMENTATION —
+      # tebako-runtime-<tb>-<impl>-<lv>-<host>. The infix group is the
+      # disjunction's shared shape ([a-z0-9]+-); the shard's own fields
+      # arbitrate below (the parity check recomposes the stem per era —
+      # a version pin colliding across flavors stages both and the
+      # caller's one-stage.env guard fails LOUDLY, never a silent pick).
+      re="^tebako-runtime-$(re_escape "$RT_TEBAKO")-([a-z0-9]+-)?$(re_escape "$RT_V")(-[a-z0-9]+)?-$(re_escape "$host_id")\.manifest\.json\$"
       grep -E "$re" "$listing" >> "$SHARDS" || true
     done
     sort -u -o "$SHARDS" "$SHARDS"
@@ -287,13 +299,17 @@ if [ "$CHANNEL" = "release" ]; then
         "shard exe sha256" => [shard["sha256"], sidecar.(shard["filename"])],
         "shard image sha256" => [shard.dig("image", "sha256"), sidecar.(shard.dig("image", "filename"))],
       }
-      # Dual-era stem grammar (tebako#716): the <=0.16 era spells
-      # tebako-runtime-<tb>-<lv>-<host>; the new era inserts the engine —
-      # tebako-runtime-<tb>-<engine>-<lv>-<host>. The stem must recompose
-      # under one of the two spellings (a factory rename or a wrong-line
-      # shard fails here loudly).
+      # Tri-era stem grammar (tebako#716 + the flavor infix): the <=0.16
+      # era spells tebako-runtime-<tb>-<lv>-<host>; the engine era inserts
+      # the engine — tebako-runtime-<tb>-<engine>-<lv>-<host>; the flavor
+      # era (openjdk >= v2.8.28) inserts the implementation facet the
+      # shard itself declares — tebako-runtime-<tb>-<impl>-<lv>-<host>.
+      # The stem must recompose under one of the spellings (a factory
+      # rename or a wrong-line shard fails here loudly).
       stems = ["tebako-runtime-#{shard["tebako_version"]}-#{lang}-#{shard["platform"]}",
-               "tebako-runtime-#{shard["tebako_version"]}-#{engine}-#{lang}-#{shard["platform"]}"].uniq
+               "tebako-runtime-#{shard["tebako_version"]}-#{engine}-#{lang}-#{shard["platform"]}"]
+      stems << "tebako-runtime-#{shard["tebako_version"]}-#{shard["implementation"]}-#{lang}-#{shard["platform"]}" if shard["implementation"]
+      stems.uniq!
       abort("stage_runtime: stem recomposition divergence: #{stem.inspect} matches neither #{stems.map(&:inspect).join(" nor ")}") unless stems.include?(stem)
       checks["shard #{vkeys.first}"] = [lang, lang_pin] unless lang == lang_pin || lang.start_with?("#{lang_pin}-")
       if (dll = shard["dll"])
