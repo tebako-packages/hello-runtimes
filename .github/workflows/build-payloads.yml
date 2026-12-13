@@ -11,6 +11,12 @@ name: build-payloads
 # class) against the factories' published runtimes — the assertions live
 # in tools/engine_surface.
 #
+# The musl-dispatch legs (one per app × musl arch) re-run the build leg's
+# whole acceptance on a MUSL HOST — an alpine:3.21 container on the gnu
+# runner of the same arch, GitHub ships no musl runner (tebako#1169's
+# linux-musl parity arm: a hello dispatch per runtime on alpine). The
+# tier is acceptance-only: its payloads never join the publish set.
+#
 # The installer legs (installer-msi / installer-pkg) build the OS-native
 # containers for hello-ruby in both compositions (lean: toolset +
 # install-time seed with the runtime prefetched at install; fat: the
@@ -55,13 +61,17 @@ jobs:
       matrix: ${{ steps.pins.outputs.matrix }}
       engine_matrix: ${{ steps.pins.outputs.engine_matrix }}
       press_matrix: ${{ steps.pins.outputs.press_matrix }}
+      musl_matrix: ${{ steps.pins.outputs.musl_matrix }}
     steps:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8  # v6.0.0
       - id: pins
         run: |
-          echo "matrix=$(ruby tools/pins.rb --matrix)" >> "$GITHUB_OUTPUT"
-          echo "engine_matrix=$(ruby tools/pins.rb --engine-matrix)" >> "$GITHUB_OUTPUT"
-          echo "press_matrix=$(ruby tools/pins.rb --press-matrix)" >> "$GITHUB_OUTPUT"
+          {
+            echo "matrix=$(ruby tools/pins.rb --matrix)"
+            echo "engine_matrix=$(ruby tools/pins.rb --engine-matrix)"
+            echo "press_matrix=$(ruby tools/pins.rb --press-matrix)"
+            echo "musl_matrix=$(ruby tools/pins.rb --musl-matrix)"
+          } >> "$GITHUB_OUTPUT"
 
   build:
     needs: plan
@@ -157,13 +167,14 @@ jobs:
               # and the host is exactly the version (or hint+version).
               plain=()
               for f in "${stage_env[@]}"; do
-                mid="${f##*tebako-runtime-$rt_tb-}"; mid="${mid%-$HOST_ID.stage.env}"
+                mid="${f##*"tebako-runtime-$rt_tb"-}"; mid="${mid%-"$HOST_ID".stage.env}"
                 mid="${mid%.stage.env}"
                 case "$mid" in "$rt_v"|*-"$rt_v") plain+=("$f");; esac
               done
               [ "${#plain[@]}" -gt 0 ] && stage_env=("${plain[@]}")
             fi
             [ "${#stage_env[@]}" -eq 1 ] || { echo "the mirror staged ${#stage_env[@]} stage.env files for $HOST_ID (want exactly 1): ${stage_env[*]}"; exit 1; }
+            # shellcheck disable=SC1090  # the staged pair's literal names flow from the per-stem file (dynamic by design)
             . "${stage_env[0]}"
             exe="$RUNTIME_EXE"
             img="$RUNTIME_IMAGE"
@@ -180,6 +191,7 @@ jobs:
                 FACTORY_REPO="$ow_f" HOST_IDS="$HOST_ID" MIRROR="$MIRROR" tools/stage_runtime
               ow_stage_env=("$MIRROR/v$ow_tb"/*-"$HOST_ID".stage.env)
               [ "${#ow_stage_env[@]}" -eq 1 ] || { echo "the mirror staged ${#ow_stage_env[@]} owner stage.env files for $HOST_ID (want exactly 1)"; exit 1; }
+              # shellcheck disable=SC1090  # the owner pair's literal names flow from the per-stem file (dynamic by design)
               . "${ow_stage_env[0]}"
               ow_mount="$(ruby -rjson -e 'puts JSON.parse(File.read(ARGV[0])).fetch("on_runtime").fetch("mount")' "${stem_manifest[0]}")"
               owner_env=(OWNER_EXE="$RUNTIME_EXE" OWNER_IMAGE="$RUNTIME_IMAGE" OWNER_MOUNT="$ow_mount")
@@ -211,6 +223,158 @@ jobs:
           name: payload-${{ matrix.app }}-${{ matrix.triplet }}
           path: dist/
           retention-days: 7
+
+  musl-dispatch:
+    # The linux-musl parity tier (tebako#1169): the SAME acceptance the
+    # build legs run — build the payload, stage the runtime line(s)
+    # sha256-verified, boot-smoke the dispatch — but on a MUSL HOST.
+    # GitHub ships no musl runner, so each leg runs in an alpine:3.21
+    # container on the gnu runner of the same arch (the runner labels
+    # live in ci.musl_hosts). An app's musl legs ride its pinned runtime
+    # lines; where the pin predates the factory's musl pairs (java's
+    # v2.7.0, jruby's v2.5.0 + its owner) or its musl pair is not
+    # self-contained (python's v0.3.3 dynamically links libintl) the
+    # recipe's musl.runtimes names the first musl-published working line
+    # instead. What stays out: truffleruby (no musl pair — parked on the
+    # upstream fix, tebako-runtime-truffleruby#5), bun (every published
+    # musl pair's bin/bun dynamically links libstdc++.so.6 — unrelocatable
+    # on a musl host without a C++ runtime; the Tebakofile names the
+    # flip), and node's x86_64 leg (the factory's x86_64 musl pairs —
+    # pinned v2.8.48 and latest v2.8.75 alike — ship a bin/node of the
+    # same libstdc++ class; the arm64 pair needs only libgcc_s beyond
+    # libc, which the leg host's toolchain carries). The checkout is a
+    # shell step, not actions/checkout: the runner refuses JavaScript
+    # actions in alpine containers on arm64 runners.
+    # Acceptance-only: nothing here feeds the publish job.
+    name: ${{ matrix.app }} (${{ matrix.triplet }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.musl_matrix) }}
+    runs-on: ${{ matrix.runner }}
+    container: alpine:3.21
+    defaults:
+      run:
+        shell: bash        # apk-installed below — alpine carries none of the leg's tools
+    steps:
+      - name: Container toolchain (alpine carries none of the leg's tools)
+        # The toolchain steps ride the busybox sh until bash lands; gh is
+        # stage_runtime's release enumerator, ruby the pins/manifest glue,
+        # git the checkout + the manifest's commit stamp.
+        shell: sh
+        run: apk add --no-cache bash ca-certificates curl git github-cli ruby
+
+      - name: Container JDK (java legs only)
+        # The build job's hosted-JDK arm, container-side (audience law 3 —
+        # the app compiles its own jar): setup-java's glibc tarballs
+        # cannot run on musl, so the java leg installs the container's
+        # own JDK (tools/build falls back to the javac on PATH).
+        if: matrix.engine == 'java'
+        shell: sh
+        run: apk add --no-cache openjdk21
+
+      - name: Checkout (shell — JS actions cannot run here)
+        # actions/checkout is a JavaScript action; the runner refuses JS
+        # actions in alpine containers on arm64 runners ("JavaScript
+        # Actions in Alpine containers are only supported on x64 Linux
+        # runners"), so the checkout is a shell step — the same depth-1
+        # detached-HEAD shape checkout leaves. GITHUB_REF is
+        # refs/pull/N/merge on pull_request and the branch ref on push;
+        # both fetch depth-1. The token rides the fetch URL only, never
+        # the repo config.
+        shell: sh
+        env:
+          GH_FETCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git init -q
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 "https://x-access-token:${GH_FETCH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$GITHUB_REF"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Leg env (Tebakofile is the SSOT)
+        run: ruby tools/pins.rb --env "${{ matrix.app }}" "${{ matrix.triplet }}" >> "$GITHUB_ENV"
+
+      - name: Fetch the pinned tebako tools (sha256-verified)
+        run: |
+          set -euo pipefail
+          mkdir -p .tools && cd .tools
+          base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
+          # -fsSL + retries: a transient flake fails loudly, never a
+          # silent error page the sha pin then rejects.
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TFS_ASSET"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
+          echo "$TFS_SHA256  $TFS_ASSET" >> SHA256PINS
+          sha256sum -c SHA256PINS
+          # The pinned digests must also agree with the release's own
+          # SHA256SUMS (a release-side swap is a mismatch, named).
+          for asset in "$TEBAKO_ASSET" "$TFS_ASSET"; do
+            want="$(grep "  $asset\$" SHA256PINS | cut -d' ' -f1)"
+            got="$(grep "  $asset\$" SHA256SUMS | cut -d' ' -f1 || true)"
+            [ "$got" = "$want" ] || { echo "::error::pin mismatch for $asset: Tebakofile=$want release=${got:-ABSENT}"; exit 1; }
+          done
+          chmod +x "$TEBAKO_ASSET" "$TFS_ASSET"
+          mv "$TEBAKO_ASSET" tebako
+          mv "$TFS_ASSET" tfs
+
+      - name: Build the payload
+        run: TFS_CLI="$PWD/.tools/tfs" tools/build
+
+      - name: Stage the runtime line(s) and boot-smoke each
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          while read -r rt_v rt_tb rt_rel ow_f ow_v ow_tb ow_rel; do
+            echo "== $APP on $rt_v (tebako $rt_tb, $rt_rel)"
+            MIRROR="$PWD/out/mirror-$rt_v"
+            RT_V="$rt_v" RT_TEBAKO="$rt_tb" RELEASE_TAG="$rt_rel" \
+              HOST_IDS="$HOST_ID" MIRROR="$MIRROR" tools/stage_runtime
+            # The shard owns the exe/image asset spellings — the staged
+            # pair's literal names FLOW from the per-stem file; compose
+            # nothing (the build leg carries the same law).
+            stage_env=("$MIRROR/v$rt_tb"/*-"$HOST_ID".stage.env)
+            if [ "${#stage_env[@]}" -gt 1 ]; then
+              # A multi-variant mirror: the recipe carries no variant
+              # word, so the variant-FREE stem answers (the build job's
+              # python -jit precedent).
+              plain=()
+              for f in "${stage_env[@]}"; do
+                mid="${f##*"tebako-runtime-$rt_tb"-}"; mid="${mid%-"$HOST_ID".stage.env}"
+                mid="${mid%.stage.env}"
+                case "$mid" in "$rt_v"|*-"$rt_v") plain+=("$f");; esac
+              done
+              [ "${#plain[@]}" -gt 0 ] && stage_env=("${plain[@]}")
+            fi
+            [ "${#stage_env[@]}" -eq 1 ] || { echo "the mirror staged ${#stage_env[@]} stage.env files for $HOST_ID (want exactly 1): ${stage_env[*]}"; exit 1; }
+            # shellcheck disable=SC1090  # the staged pair's literal names flow from the per-stem file (dynamic by design)
+            . "${stage_env[0]}"
+            exe="$RUNTIME_EXE"
+            img="$RUNTIME_IMAGE"
+            stem_manifest=("${stage_env[0]%.stage.env}.manifest.json")
+            # The runtime-on-runtime composition (jruby): stage the owner
+            # line into the same mirror and flow its staged pair + the
+            # depending shard's declared mount to the smoke.
+            owner_env=()
+            if [ -n "${ow_f:-}" ]; then
+              echo "== owner: $ow_f $ow_v (tebako $ow_tb, $ow_rel)"
+              RT_V="$ow_v" RT_TEBAKO="$ow_tb" RELEASE_TAG="$ow_rel" \
+                FACTORY_REPO="$ow_f" HOST_IDS="$HOST_ID" MIRROR="$MIRROR" tools/stage_runtime
+              ow_stage_env=("$MIRROR/v$ow_tb"/*-"$HOST_ID".stage.env)
+              [ "${#ow_stage_env[@]}" -eq 1 ] || { echo "the mirror staged ${#ow_stage_env[@]} owner stage.env files for $HOST_ID (want exactly 1)"; exit 1; }
+              # shellcheck disable=SC1090  # the owner pair's literal names flow from the per-stem file (dynamic by design)
+              . "${ow_stage_env[0]}"
+              ow_mount="$(ruby -rjson -e 'puts JSON.parse(File.read(ARGV[0])).fetch("on_runtime").fetch("mount")' "${stem_manifest[0]}")"
+              owner_env=(OWNER_EXE="$RUNTIME_EXE" OWNER_IMAGE="$RUNTIME_IMAGE" OWNER_MOUNT="$ow_mount")
+            fi
+            # (No cygpath arm: the tier is alpine-only by construction.)
+            env RUNTIME="$exe" RUNTIME_IMAGE="$img" ${owner_env[@]+"${owner_env[@]}"} \
+              TFS="$PWD/.tools/tfs" TEBAKO="$PWD/.tools/tebako" \
+              tools/boot_smoke "out/$TRIPLET/$APP-$PKG_VERSION-$HOST_ID.tfs"
+          done < <(ruby tools/pins.rb --musl-runtimes "$APP")
 
   slice-acceptance:
     # The extension-slice dispatch proof (spec 03 §2.8, spec 07 §2 step
@@ -1161,6 +1325,7 @@ jobs:
             #    a coin flip against the CI NAT pool's shared 60/h
             #    anonymous bucket (proven drained mid-job live), plus a
             #    read-after-write race with the asset index.
+            # shellcheck disable=SC2086  # $args MUST word-split into the per-triplet --payload pairs
             env TEBAKO_HOME="$PUB_HOME" "$TEBAKO_CLI" publish --sign="$SIGNING_KEYID" --name "$app" \
               --release "tfs:github:tebako-packages/hello-runtimes:${{ github.ref_name }}" \
               $args \
@@ -1174,6 +1339,7 @@ jobs:
             #    zero-network PROVE leg (dormant while OCI_REPO is unset;
             #    the ${arr[@]+...} guard keeps the empty expansion legal
             #    under set -u).
+            # shellcheck disable=SC2086  # $args MUST word-split into the per-triplet --payload pairs
             env TEBAKO_HOME="$PUB_HOME" "$TEBAKO_CLI" publish --sign="$SIGNING_KEYID" "${OCI_ARGS[@]+"${OCI_ARGS[@]}"}" --name "$app" \
               --release "tfs:github:tebako-packages/hello-runtimes:${{ github.ref_name }}" \
               $args \

@@ -16,6 +16,10 @@
 #   --press-matrix        the press-loop job's include list: the cheapest
 #                         gnu leg plus macOS arm64 (the press is
 #                         host-local; ci.hosts stays the runner SSOT)
+#   --musl-matrix         the musl-dispatch job's include list: one entry
+#                         per (app × musl triplet) — the apps that declare
+#                         musl.platforms, runners from ci.musl_hosts
+#                         (tebako#1169's musl-host parity tier)
 #   --engine-registries   the factory registry refs (tfs:github:<factory>)
 #                         the engine-surface leg configures — the distinct
 #                         apps.*.factory set of the apps WITH legs (a
@@ -26,6 +30,10 @@
 #   --env APP TRIPLET     the leg's env (KEY=value lines for GITHUB_ENV)
 #   --runtimes APP        "<version> <tebako> <release>" per line (the
 #                         leg's stage+smoke loop)
+#   --musl-runtimes APP   the musl leg's stage+smoke loop: the app's
+#                         musl.runtimes when the facet carries its own
+#                         lines (the gnu-era pins predate the factories'
+#                         musl pairs), else the app's runtimes verbatim
 #   --payload-args        the publish step's --payload pairs
 #   --installer-env C     the installer leg's env for composition C
 #                         (lean|fat); the tool pins ride the ordinary
@@ -50,6 +58,8 @@ RECIPE = YAML.load_file(File.join(__dir__, "..", "Tebakofile")).freeze
 TRIPLET_HOST = {
   "x86_64-linux-gnu" => "linux-gnu-x86_64",
   "aarch64-linux-gnu" => "linux-gnu-arm64",
+  "x86_64-linux-musl" => "linux-musl-x86_64",
+  "aarch64-linux-musl" => "linux-musl-arm64",
   "x86_64-macos" => "macos-x86_64",
   "aarch64-macos" => "macos-arm64",
   "x86_64-windows-ucrt" => "windows-ucrt64"
@@ -68,6 +78,40 @@ def legs
         "runner" => RECIPE.fetch("ci").fetch("hosts").fetch(triplet)
       }
     end
+  end
+end
+
+# The musl tier's legs (tebako#1169): an app's musl.platforms are legs of
+# the same app on the musl triplets, runners from ci.musl_hosts — a
+# separate set from `legs` so the build matrix and the publish surface
+# never see them (the tier is dispatch acceptance, not new payload rows).
+def musl_legs
+  hosts = RECIPE.fetch("ci").fetch("musl_hosts")
+  RECIPE.fetch("apps").flat_map do |app, spec|
+    spec.fetch("musl", {}).fetch("platforms", []).map do |triplet|
+      {
+        "app" => app,
+        "engine" => spec.fetch("engine"),
+        "factory" => spec.fetch("factory"),
+        "triplet" => triplet,
+        "host_id" => TRIPLET_HOST.fetch(triplet),
+        "runner" => hosts.fetch(triplet)
+      }
+    end
+  end
+end
+
+# "<version> <tebako> <release>" per line; a runtime line carrying an
+# `owner` facet (the runtime-on-runtime composition — jruby/truffleruby
+# on openjdk) appends "<owner_factory> <owner_version> <owner_tebako>
+# <owner_release>" so the leg stages the owner line beside it.
+def emit_runtime_lines(lines)
+  lines.each do |rt|
+    fields = [rt.fetch("version"), rt.fetch("tebako"), rt.fetch("release")]
+    if (owner = rt["owner"])
+      fields += [owner.fetch("factory"), owner.fetch("version"), owner.fetch("tebako"), owner.fetch("release")]
+    end
+    puts fields.join(" ")
   end
 end
 
@@ -123,6 +167,8 @@ when "--press-matrix"
   %w[x86_64-linux-gnu aarch64-macos].map do |triplet|
     { "triplet" => triplet, "runner" => RECIPE.fetch("ci").fetch("hosts").fetch(triplet) }
   end.then { |include| puts JSON.generate({ "include" => include }) }
+when "--musl-matrix"
+  puts JSON.generate({ "include" => musl_legs })
 when "--engine-registries"
   # The factories of every app WITH legs (an app with an empty platforms
   # list is declared-but-dormant — hello-dotnet pre-publish: its factory
@@ -140,27 +186,28 @@ when "--platforms"
   # matrix does.
   puts RECIPE.fetch("apps").fetch(ARGV[1]).fetch("platforms").join(" ")
 when "--env"
-  leg = legs.find { |l| l["app"] == ARGV[1] && l["triplet"] == ARGV[2] } or
-    abort("pins: no leg for app=#{ARGV[1]} triplet=#{ARGV[2]}")
+  leg = legs.find { |l| l["app"] == ARGV[1] && l["triplet"] == ARGV[2] }
+  if leg.nil?
+    # The musl tier's legs are not in `legs` (the build matrix and the
+    # publish surface must never see them) — resolve the env from the
+    # app's own spec when the triplet is one of its musl.platforms.
+    spec = RECIPE.fetch("apps").fetch(ARGV[1])
+    spec.fetch("musl", {}).fetch("platforms", []).include?(ARGV[2]) or
+      abort("pins: no leg for app=#{ARGV[1]} triplet=#{ARGV[2]}")
+    leg = { "app" => ARGV[1], "engine" => spec.fetch("engine"), "factory" => spec.fetch("factory") }
+  end
   (tool_env(ARGV[2]).to_a + [
     ["APP", leg["app"]], ["ENGINE", leg["engine"]], ["FACTORY_REPO", leg["factory"]],
-    ["TRIPLET", leg["triplet"]], ["HOST_ID", leg["host_id"]],
+    ["TRIPLET", ARGV[2]], ["HOST_ID", TRIPLET_HOST.fetch(ARGV[2])],
     ["PKG_VERSION", RECIPE.fetch("version")],
     ["SIGNING_KEYID", RECIPE.dig("signing", "keyid").to_s]
   ]).each { |k, v| puts "#{k}=#{v}" }
 when "--runtimes"
   spec = RECIPE.fetch("apps").fetch(ARGV[1])
-  # "<version> <tebako> <release>" per line; a runtime line carrying an
-  # `owner` facet (the runtime-on-runtime composition — jruby/truffleruby
-  # on openjdk) appends "<owner_factory> <owner_version> <owner_tebako>
-  # <owner_release>" so the leg stages the owner line beside it.
-  spec.fetch("runtimes").each do |rt|
-    fields = [rt.fetch("version"), rt.fetch("tebako"), rt.fetch("release")]
-    if (owner = rt["owner"])
-      fields += [owner.fetch("factory"), owner.fetch("version"), owner.fetch("tebako"), owner.fetch("release")]
-    end
-    puts fields.join(" ")
-  end
+  emit_runtime_lines(spec.fetch("runtimes"))
+when "--musl-runtimes"
+  spec = RECIPE.fetch("apps").fetch(ARGV[1])
+  emit_runtime_lines(spec.fetch("musl", {}).fetch("runtimes", spec.fetch("runtimes")))
 when "--payload-args"
   # tebako publish's grammar is --payload <triplet>=<path> (identity rides
   # --name + the manifest); one pair per leg of the named app.
@@ -208,5 +255,5 @@ when "--installer-sources"
     src.fetch("files").each { |path, sha| puts [repo, ref, path, sha].join("\t") }
   end
 else
-  abort "usage: ruby tools/pins.rb [--matrix | --engine-matrix | --engine-registries | --platforms APP | --env APP TRIPLET | --runtimes APP | --payload-args APP | --installer-env lean|fat | --installer-sources]"
+  abort "usage: ruby tools/pins.rb [--matrix | --engine-matrix | --musl-matrix | --engine-registries | --platforms APP | --env APP TRIPLET | --runtimes APP | --musl-runtimes APP | --payload-args APP | --installer-env lean|fat | --installer-sources]"
 end

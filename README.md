@@ -7,17 +7,26 @@ both payload images and OS-native installers.
 
 | Payload | Rides | Runtime edge | Platforms |
 |---|---|---|---|
-| `hello-ruby` | tebako-runtime-ruby | `>= 3.3, < 5.0` (range — pure-language) | linux-gnu ×2, macOS ×2, windows-ucrt |
-| `hello-python` | tebako-runtime-python | `>= 3.13, < 4.0` | linux-gnu ×2, macOS ×2 (windows waits on the factory's mount tier) |
-| `hello-java` | tebako-runtime-openjdk | `>= 21`, flavor-pinned to `temurin` | linux-gnu x86_64, macOS arm64, windows-ucrt (the factory's three) |
-| `hello-jruby` | tebako-runtime-jruby | `>= 10, < 11`, implementation-pinned to `jruby` | linux-gnu x86_64, macOS arm64 (the factory's two) |
-| `hello-truffleruby` | tebako-runtime-truffleruby | `>= 34, < 35`, implementation-pinned to `truffleruby` | linux-gnu x86_64, macOS arm64 (jvm mode) |
-| `hello-node` | tebako-runtime-node | `>= 24`, implementation-pinned to `node` | linux-gnu ×2, macOS ×2, windows-ucrt |
-| `hello-bun` | tebako-runtime-bun | `>= 1.4`, implementation-pinned to `bun` | linux-gnu ×2, macOS ×2, windows-ucrt |
-| `hello-php` | tebako-runtime-php | `>= 8.4, < 9.0`, implementation-pinned to `php` | linux-gnu x86_64, macOS ×2 (musl pairs have no runner tier here) |
+| `hello-ruby` | tebako-runtime-ruby | `>= 3.3, < 5.0` (range — pure-language) | linux-gnu ×2, linux-musl ×2, macOS ×2, windows-ucrt |
+| `hello-python` | tebako-runtime-python | `>= 3.13, < 4.0` | linux-gnu ×2, linux-musl ×2, macOS ×2 (windows waits on the factory's mount tier) |
+| `hello-java` | tebako-runtime-openjdk | `>= 21`, flavor-pinned to `temurin` | linux-gnu x86_64, macOS arm64, windows-ucrt + linux-musl ×2 |
+| `hello-jruby` | tebako-runtime-jruby | `>= 10, < 11`, implementation-pinned to `jruby` | linux-gnu x86_64, macOS arm64 (the factory's two) + linux-musl ×2 |
+| `hello-truffleruby` | tebako-runtime-truffleruby | `>= 34, < 35`, implementation-pinned to `truffleruby` | linux-gnu x86_64, macOS arm64 (jvm mode; no musl — parked upstream, tebako-runtime-truffleruby#5) |
+| `hello-node` | tebako-runtime-node | `>= 24`, implementation-pinned to `node` | linux-gnu ×2, linux-musl arm64, macOS ×2, windows-ucrt (no musl x86_64 — the factory's x86_64 musl pairs ship a `bin/node` that dynamically links libstdc++.so.6, unrelocatable on a musl host without a C++ runtime; checked the pinned v2.8.48 and the latest v2.8.75) |
+| `hello-bun` | tebako-runtime-bun | `>= 1.4`, implementation-pinned to `bun` | linux-gnu ×2, macOS ×2, windows-ucrt (no musl — every published musl pair's `bin/bun` dynamically links libstdc++.so.6, unrelocatable on a bare musl host) |
+| `hello-php` | tebako-runtime-php | `>= 8.4, < 9.0`, implementation-pinned to `php` | linux-gnu x86_64, macOS ×2 (the census musl pairs carry no legs here) |
 | `hello-julia` | tebako-runtime-julia | `>= 1.13, < 2.0`, implementation-pinned to `julia` | linux-gnu x86_64, macOS ×2, windows-ucrt (the factory's four) |
 | `hello-r` | tebako-runtime-r | `>= 4.6, < 5.0`, implementation-pinned to `r` | linux-gnu x86_64, macOS ×2 |
 | `hello-dotnet` | tebako-runtime-dotnet | `>= 10, < 11`, implementation-pinned to `dotnet` | dormant — activates on the factory's first publish |
+
+The `linux-musl` legs are the musl dispatch tier (tebako#1169): the
+build leg's whole acceptance — payload build, sha256-verified runtime
+staging, the dispatch smoke — re-run on a musl HOST, an alpine:3.21
+container per musl arch (GitHub ships no musl runner). The java, jruby,
+and python musl legs ride the factories' first self-contained
+musl-published lines (the gnu-era pins predate the musl pairs or, for
+python's v0.3.3, a musl exe that still linked libintl); the tier is
+acceptance-only — its payloads never join the publish set.
 
 ## Why this suite exists
 
@@ -123,7 +132,8 @@ dispatch path, or a signing surface regressed.
 - `.github/workflows/build-payloads.yml` — plan → per-(app × platform)
   legs (build + smoke against every runtime line) → the engine-surface
   legs (the runtime-own command surface, one leg per platform) + the
-  installer legs
+  musl-dispatch legs (the build leg's acceptance on an alpine musl host,
+  per app × musl arch) + the installer legs
   (MSI and pkg, lean and fat compositions — build + install-rehearse on
   every trigger, sign + ship on the publish run) → the publish job
   (gated: owner dispatch with `publish: true` on a tag ref — NEVER

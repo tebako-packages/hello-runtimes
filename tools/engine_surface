@@ -33,7 +33,8 @@
 #   * The census engines (php, julia, r — the v0.1.x census wave): bare
 #     form + a real script probe each, platform-gated to the triplets the
 #     factories publish (php/r ship no windows and no gnu-arm64 pair;
-#     julia adds windows-ucrt64; the suite has no musl runner tier). An
+#     julia adds windows-ucrt64; the engine surface runs no musl leg —
+#     the musl tier is the musl-dispatch job's payload legs). An
 #     uncovered leg prints the named skip, never a guess. Historical:
 #     the v0.1.0 macOS pairs of php and r were signed without the
 #     allow-dyld-environment-variables grant, so the preload-shim
