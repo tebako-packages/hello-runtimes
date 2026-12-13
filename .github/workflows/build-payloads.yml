@@ -241,10 +241,13 @@ jobs:
     # v2.7.0, jruby's v2.5.0 + its owner) or its musl pair is not
     # self-contained (python's v0.3.3 dynamically links libintl) the
     # recipe's musl.runtimes names the first musl-published working line
-    # instead — for node and bun that is v2.8.102, whose legs stage the
-    # C++ runtime closure in the env image (every earlier line's
+    # instead — for node that is v2.8.102 and for bun v2.8.103, whose legs
+    # stage the C++ runtime closure in the env image (every earlier line's
     # interpreter dynamically linked libstdc++.so.6 — unrelocatable on a
-    # musl host; tebako-runtime-node#70, tebako-runtime-bun#75). What
+    # musl host; tebako-runtime-node#70, tebako-runtime-bun#75); v2.8.103
+    # is also the first bun image declaring entry_delivery: exec, because
+    # bun reads its entry through a raw syscall the preload cannot serve
+    # (tebako#1243). What
     # stays out: truffleruby (no musl pair — parked on the
     # upstream fix, tebako-runtime-truffleruby#5). The checkout is a
     # shell step, not actions/checkout: the runner refuses JavaScript
