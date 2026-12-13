@@ -235,14 +235,12 @@ jobs:
     # v2.7.0, jruby's v2.5.0 + its owner) or its musl pair is not
     # self-contained (python's v0.3.3 dynamically links libintl) the
     # recipe's musl.runtimes names the first musl-published working line
-    # instead. What stays out: truffleruby (no musl pair — parked on the
-    # upstream fix, tebako-runtime-truffleruby#5), bun (every published
-    # musl pair's bin/bun dynamically links libstdc++.so.6 — unrelocatable
-    # on a musl host without a C++ runtime; the Tebakofile names the
-    # flip), and node's x86_64 leg (the factory's x86_64 musl pairs —
-    # pinned v2.8.48 and latest v2.8.75 alike — ship a bin/node of the
-    # same libstdc++ class; the arm64 pair needs only libgcc_s beyond
-    # libc, which the leg host's toolchain carries). The checkout is a
+    # instead — for node and bun that is v2.8.102, whose legs stage the
+    # C++ runtime closure in the env image (every earlier line's
+    # interpreter dynamically linked libstdc++.so.6 — unrelocatable on a
+    # musl host; tebako-runtime-node#70, tebako-runtime-bun#75). What
+    # stays out: truffleruby (no musl pair — parked on the
+    # upstream fix, tebako-runtime-truffleruby#5). The checkout is a
     # shell step, not actions/checkout: the runner refuses JavaScript
     # actions in alpine containers on arm64 runners.
     # Acceptance-only: nothing here feeds the publish job.
