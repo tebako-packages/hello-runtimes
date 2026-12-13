@@ -113,13 +113,19 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          # -fsSL + retries: a transient flake fails loudly, never a
-          # silent error page the sha pin then rejects.
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TFS_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          # One fetch helper (hello-runtimes#45): a fresh release's CDN
+          # 403/404 is propagation, retried against a ~10-minute budget;
+          # a completed body is then sha-pinned below — a mismatch is
+          # terminal, never a refetch (fail closed).
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
           echo "$TFS_SHA256  $TFS_ASSET" >> SHA256PINS
           if command -v sha256sum >/dev/null 2>&1; then sha256sum -c SHA256PINS; else shasum -a 256 -c SHA256PINS; fi
@@ -297,13 +303,19 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          # -fsSL + retries: a transient flake fails loudly, never a
-          # silent error page the sha pin then rejects.
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TFS_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          # One fetch helper (hello-runtimes#45): a fresh release's CDN
+          # 403/404 is propagation, retried against a ~10-minute budget;
+          # a completed body is then sha-pinned below — a mismatch is
+          # terminal, never a refetch (fail closed).
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
           echo "$TFS_SHA256  $TFS_ASSET" >> SHA256PINS
           sha256sum -c SHA256PINS
@@ -406,11 +418,15 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$SHIM_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | shasum -a 256 -c -
           echo "$SHIM_SHA256  $SHIM_ASSET" | shasum -a 256 -c -
           chmod +x "$TEBAKO_ASSET" "$SHIM_ASSET"
@@ -551,10 +567,14 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
           for asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET" SHA256SUMS; do
-            curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$asset"
+            "$helper" "$base/$asset" "$asset"
           done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | sha256sum -c -
           echo "$TFS_SHA256  $TFS_ASSET" | sha256sum -c -
@@ -634,11 +654,15 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$SHIM_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
           echo "$SHIM_SHA256  $SHIM_ASSET" >> SHA256PINS
           if command -v sha256sum >/dev/null 2>&1; then sha256sum -c SHA256PINS; else shasum -a 256 -c SHA256PINS; fi
@@ -686,10 +710,14 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c -; else shasum -a 256 -c -; fi; }
           # The pinned digest must also agree with the release's own
           # SHA256SUMS (a release-side swap is a mismatch, named).
@@ -750,15 +778,21 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          # -fsSL + retries: a transient flake fails loudly, never a
-          # silent error page the sha pin then rejects.
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TFS_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$SHIM_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TPKG_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          # One fetch helper (hello-runtimes#45): a fresh release's CDN
+          # 403/404 is propagation, retried against a ~10-minute budget;
+          # a completed body is then sha-pinned below — a mismatch is
+          # terminal, never a refetch (fail closed).
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
+          "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
+          "$helper" "$base/$TPKG_ASSET" "$TPKG_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           {
             echo "$TEBAKO_SHA256  $TEBAKO_ASSET"
             echo "$TFS_SHA256  $TFS_ASSET"
@@ -1002,13 +1036,17 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TFS_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$SHIM_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TPKG_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
+          "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
+          "$helper" "$base/$TPKG_ASSET" "$TPKG_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           {
             echo "$TEBAKO_SHA256  $TEBAKO_ASSET"
             echo "$TFS_SHA256  $TFS_ASSET"
@@ -1171,12 +1209,16 @@ jobs:
       - name: Fetch the pinned tebako tools (sha256-verified)
         run: |
           set -euo pipefail
+          # POSIX-spelled BEFORE the cd (Git Bash answers windows-form
+          # GITHUB_WORKSPACE; the alpine container likewise) — good from
+          # .tools on every runner.
+          helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TEBAKO_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$SHIM_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/$TPKG_ASSET"
-          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 3 "$base/SHA256SUMS"
+          "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
+          "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
+          "$helper" "$base/$TPKG_ASSET" "$TPKG_ASSET"
+          "$helper" "$base/SHA256SUMS" SHA256SUMS
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | shasum -a 256 -c -
           echo "$SHIM_SHA256  $SHIM_ASSET" | shasum -a 256 -c -
           echo "$TPKG_SHA256  $TPKG_ASSET" | shasum -a 256 -c -

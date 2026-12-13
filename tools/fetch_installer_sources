@@ -26,10 +26,12 @@ sha256_file() {
 while IFS=$'\t' read -r repo ref path sha; do
   out="$DEST/$path"
   mkdir -p "$(dirname "$out")"
-  # -fsSL + retries: a transient flake fails loudly, never a silent error
-  # page the sha pin then rejects.
-  curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 \
-    "https://raw.githubusercontent.com/$repo/$ref/$path" -o "$out" \
+  # Fetches ride the one helper (the ~10-minute propagation budget —
+  # hello-runtimes#45's class: a fresh ref's raw file 403/404s while the
+  # CDN catches up). The sha pin verifies the returned bytes next — a
+  # mismatch is terminal, never a refetch (fail closed).
+  "$FEEDSTOCK/tools/fetch_release_asset" \
+    "https://raw.githubusercontent.com/$repo/$ref/$path" "$out" \
     || { echo "fetch_installer_sources: download failed: $repo@$ref $path" >&2; exit 1; }
   got="$(sha256_file "$out")"
   [ "$got" = "$sha" ] || {
