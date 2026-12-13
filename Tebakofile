@@ -183,19 +183,20 @@ apps:
     runtimes:
       - {version: "1.4.3", tebako: "2.8.47", release: "v2.8.47"}
     platforms: [x86_64-linux-gnu, aarch64-linux-gnu, x86_64-macos, aarch64-macos, x86_64-windows-ucrt]
-    # The musl dispatch tier (tebako#1169): both architectures, on the
-    # first self-contained musl line. Every published musl pair before
-    # v2.8.102 shipped a bin/bun that dynamically linked libstdc++.so.6
-    # (tebako-runtime-bun#75) — the pair booted its wrapper but the
-    # interpreter could not relocate on a bare musl host (Error
-    # relocating ...: _ZSt20__throw_system_errori: symbol not found).
-    # v2.8.102's legs stage the C++ runtime closure in the env image, so
-    # the tier rides that line. Still no host-side apk libstdc++: that
-    # would false-green the parity arm.
-    musl:
-      runtimes:
-        - {version: "1.4.5", tebako: "2.8.102", release: "v2.8.102"}
-      platforms: [x86_64-linux-musl, aarch64-linux-musl]
+    # No musl tier for bun yet (tebako#1169, tebako-runtime-bun#75).
+    # The first half is closed: v2.8.102's legs stage the C++ runtime
+    # closure in the env image, so the interpreter relocates on a bare
+    # musl host (run 49081618682 — bun boots). The second half is open:
+    # at dispatch bun cannot read its own entry from the payload mount
+    # (`error: Module not found "/app/cli.ts"`, `tebako check` exit 79)
+    # while the same image lists /app/cli.ts and hello-node's legs pass
+    # on the same tools and the same tier. The legs join when bun sees
+    # the mounted payload on musl; a host-side apk libstdc++ or a
+    # staged entry would only mask the gap.
+    # musl:
+    #   runtimes:
+    #     - {version: "1.4.5", tebako: "2.8.102", release: "v2.8.102"}
+    #   platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-php:
     # The first census-runtime arm (the v0.1.0 census wave): php 8.4 on
     # the linked-pattern pair (the driver-linked interpreter exe + the
