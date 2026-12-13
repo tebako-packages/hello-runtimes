@@ -164,37 +164,51 @@ case "$CHANNEL" in
     [ -s "$SHARDS" ] || die "no shard on $FACTORY_REPO $RELEASE_TAG matches runtime $RT_V (+ variants) on: $HOST_IDS"
     # Per stem: the shard FIRST (its fields name every other asset — the
     # exe/image/dll spellings are read from it, never composed), then the
-    # assets it names + their .sha256 sidecars. Fetches ride curl against
-    # the release-download URL (the URLs are public; the resolver fetches
-    # the same way). Idempotent per asset (a re-run re-verifies what it
-    # finds). Retried (a release-asset GET is a transient-prone edge
-    # fetch), and a failure reports curl's error text plus a probe of the
-    # status the URL actually answers — the CI log must name the failure
-    # mode. The 1000-asset cap overflow convention
-    # (tebako-runtime-ruby#241): a per-line tag that overflowed keeps only
-    # its reader-essential files and archives the rest of the windows
-    # byte set on <tag>-windows — so a 404 on the pinned tag earns one
-    # retry against the archive tag before the failure is named.
+    # assets it names + their .sha256 sidecars. Fetches ride
+    # tools/fetch_release_asset against the release-download URL (the
+    # ~10-minute propagation budget — a fresh release's CDN 403/404 is a
+    # propagation symptom, hello-runtimes#45's class, never an auth
+    # failure) — but ONLY for assets the pinned tag's own listing
+    # advertises. Idempotent per asset (a re-run re-verifies what it
+    # finds), and a failure names the terminal status in the log. The
+    # 1000-asset cap overflow convention (tebako-runtime-ruby#241): a
+    # per-line tag that overflowed keeps only its reader-essential files
+    # and archives the rest of the windows byte set on <tag>-windows —
+    # an asset ABSENT from the listing is structurally archived, so the
+    # archive-tag retry fires at once (no propagation budget is burned
+    # on bytes that will never answer on the pinned tag).
     dl() {
       local soft="${2:-}"
       if [ ! -f "$REL_DL/$1" ]; then
-        local err; err="$(mktemp)"
-        if ! curl -sS -L --fail --retry 3 --retry-delay 2 --retry-all-errors \
-            -o "$REL_DL/$1" \
-            "https://github.com/$FACTORY_REPO/releases/download/$RELEASE_TAG/$1" 2>"$err"; then
-          local code
-          code="$(curl -sSIL -o /dev/null -w '%{http_code}' \
-            "https://github.com/$FACTORY_REPO/releases/download/$RELEASE_TAG/$1" 2>/dev/null || echo n/a)"
-          if [ "$code" = "404" ]; then
+        # The release's own asset LISTING gates the propagation budget:
+        # an asset the pinned tag does not advertise is structurally
+        # absent (the 1000-asset overflow convention) — the archive-tag
+        # retry fires at once, no budget burned. An ADVERTISED asset
+        # that 403/404s is the fresh-release CDN race
+        # (hello-runtimes#45) and rides the helper's ~10-minute budget —
+        # the API's listing converges ahead of the CDN edges. The
+        # helper's exit 44 names a terminal (budget-exhausted) 404, the
+        # archive fallback's other key; its stderr flows to the log live
+        # (a propagation wait is visible as it happens).
+        local rc=0
+        if grep -qxF "$1" "$listing"; then
+          "$FEEDSTOCK/tools/fetch_release_asset" \
+            "https://github.com/$FACTORY_REPO/releases/download/$RELEASE_TAG/$1" \
+            "$REL_DL/$1" || rc=$?
+        else
+          rc=44
+        fi
+        if [ "$rc" -ne 0 ]; then
+          if [ "$rc" -eq 44 ]; then
             rm -f "$REL_DL/$1"
-            if curl -sS -L --fail --retry 3 --retry-delay 2 --retry-all-errors \
-                -o "$REL_DL/$1" \
-                "https://github.com/$FACTORY_REPO/releases/download/$RELEASE_TAG-windows/$1" 2>>"$err"; then
+            if "$FEEDSTOCK/tools/fetch_release_asset" \
+                "https://github.com/$FACTORY_REPO/releases/download/$RELEASE_TAG-windows/$1" \
+                "$REL_DL/$1"; then
               return 0
             fi
           fi
           if [ -n "$soft" ]; then rm -f "$REL_DL/$1"; return 1; fi
-          die "release asset download failed: $1 (tag $RELEASE_TAG) — curl: $(cat "$err"); the URL answers: ${code:-n/a}"
+          die "release asset download failed: $1 (tag $RELEASE_TAG) — the fetch log above names the terminal status"
         fi
       fi
     }
