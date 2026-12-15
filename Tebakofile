@@ -210,10 +210,14 @@ apps:
     # preload-shim re-exec ran shimless on macOS 14 and FILE dispatch
     # died ("Could not open input file" — tamatebako/tebako-runtime-php#7);
     # v0.1.1 carries the grant (verified locally: is_dir('/__tfs__') is
-    # true and the mounted script runs). The census musl pairs carry no
-    # legs in this suite (the musl dispatch tier covers the primary
-    # runtimes); no windows pair exists.
+    # true and the mounted script runs). No windows pair exists.
     platforms: [x86_64-linux-gnu, x86_64-macos, aarch64-macos]
+    # The musl dispatch tier (tebako#1169): the pinned v0.1.1 line IS the
+    # line whose musl pairs publish (the factory's musl legs are green on
+    # main), and both exes are libc.musl-only clean (DT_NEEDED read-back
+    # on the published pairs), so the tier rides `runtimes` verbatim.
+    musl:
+      platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-julia:
     # julia 1.13 on the wrapper-pattern pair (the launcher exe + the
     # home-annotated env image — the whole SDK tree materializes into the
@@ -241,10 +245,16 @@ apps:
     # boot ("unable to open the base package" —
     # tamatebako/tebako-runtime-r#5; the source fix merged as
     # tebako-runtime-r#6 after the v0.1.0 publish). v0.1.1 carries the
-    # grant (verified locally: the -e base-package probe prints). The
-    # census musl pairs carry no legs in this suite (the musl dispatch
-    # tier covers the primary runtimes); no windows pair exists.
+    # grant (verified locally: the -e base-package probe prints). No
+    # windows pair exists.
     platforms: [x86_64-linux-gnu, x86_64-macos, aarch64-macos]
+    # The musl dispatch tier (tebako#1169): the pinned v0.1.1 line IS the
+    # line whose musl pairs publish (the factory's musl legs are green on
+    # main), and both exes are libc.musl-only clean (DT_NEEDED read-back
+    # on the published pairs — R's front-end is the linked exe, no
+    # libgfortran reach), so the tier rides `runtimes` verbatim.
+    musl:
+      platforms: [x86_64-linux-musl, aarch64-linux-musl]
   hello-dotnet:
     # The .NET SDK arm — ACTIVATED 2026-11-26 on the factory's first
     # publish (v2.8.83, 84 assets, signed; registry row on main with the

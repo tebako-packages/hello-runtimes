@@ -249,7 +249,10 @@ jobs:
     # bun reads its entry through a raw syscall the preload cannot serve
     # (tebako#1243). What
     # stays out: truffleruby (no musl pair — parked on the
-    # upstream fix, tebako-runtime-truffleruby#5). The checkout is a
+    # upstream fix, tebako-runtime-truffleruby#5), julia (julialang.org
+    # ships no musl prebuilts past 1.10 and never shipped aarch64-musl —
+    # a repack factory cannot build what upstream does not publish), and
+    # lua/deno (no factory exists). The checkout is a
     # shell step, not actions/checkout: the runner refuses JavaScript
     # actions in alpine containers on arm64 runners.
     # Acceptance-only: nothing here feeds the publish job.

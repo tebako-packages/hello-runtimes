@@ -12,11 +12,11 @@ both payload images and OS-native installers.
 | `hello-java` | tebako-runtime-openjdk | `>= 21`, flavor-pinned to `temurin` | linux-gnu x86_64, macOS arm64, windows-ucrt + linux-musl ×2 |
 | `hello-jruby` | tebako-runtime-jruby | `>= 10, < 11`, implementation-pinned to `jruby` | linux-gnu x86_64, macOS arm64 (the factory's two) + linux-musl ×2 |
 | `hello-truffleruby` | tebako-runtime-truffleruby | `>= 34, < 35`, implementation-pinned to `truffleruby` | linux-gnu x86_64, macOS arm64 (jvm mode; no musl — parked upstream, tebako-runtime-truffleruby#5) |
-| `hello-node` | tebako-runtime-node | `>= 24`, implementation-pinned to `node` | linux-gnu ×2, linux-musl arm64, macOS ×2, windows-ucrt (no musl x86_64 — the factory's x86_64 musl pairs ship a `bin/node` that dynamically links libstdc++.so.6, unrelocatable on a musl host without a C++ runtime; checked the pinned v2.8.48 and the latest v2.8.75) |
-| `hello-bun` | tebako-runtime-bun | `>= 1.4`, implementation-pinned to `bun` | linux-gnu ×2, macOS ×2, windows-ucrt (no musl — every published musl pair's `bin/bun` dynamically links libstdc++.so.6, unrelocatable on a bare musl host) |
-| `hello-php` | tebako-runtime-php | `>= 8.4, < 9.0`, implementation-pinned to `php` | linux-gnu x86_64, macOS ×2 (the census musl pairs carry no legs here) |
-| `hello-julia` | tebako-runtime-julia | `>= 1.13, < 2.0`, implementation-pinned to `julia` | linux-gnu x86_64, macOS ×2, windows-ucrt (the factory's four) |
-| `hello-r` | tebako-runtime-r | `>= 4.6, < 5.0`, implementation-pinned to `r` | linux-gnu x86_64, macOS ×2 |
+| `hello-node` | tebako-runtime-node | `>= 24`, implementation-pinned to `node` | linux-gnu ×2, linux-musl ×2, macOS ×2, windows-ucrt (the musl legs ride v2.8.102 — the first line whose env image ships the C++ runtime closure; tebako-runtime-node#70) |
+| `hello-bun` | tebako-runtime-bun | `>= 1.4`, implementation-pinned to `bun` | linux-gnu ×2, linux-musl ×2, macOS ×2, windows-ucrt (the musl legs ride v2.8.103 — the C++ closure plus `entry_delivery: exec`, tebako#1243) |
+| `hello-php` | tebako-runtime-php | `>= 8.4, < 9.0`, implementation-pinned to `php` | linux-gnu x86_64, linux-musl ×2, macOS ×2 |
+| `hello-julia` | tebako-runtime-julia | `>= 1.13, < 2.0`, implementation-pinned to `julia` | linux-gnu x86_64, macOS ×2, windows-ucrt (the factory's four; no musl — julialang.org ships no musl prebuilts past 1.10 and never shipped aarch64-musl, and the repack factory cannot build what upstream does not publish) |
+| `hello-r` | tebako-runtime-r | `>= 4.6, < 5.0`, implementation-pinned to `r` | linux-gnu x86_64, linux-musl ×2, macOS ×2 |
 | `hello-dotnet` | tebako-runtime-dotnet | `>= 10, < 11`, implementation-pinned to `dotnet` | active — the pin rides the v2.8.86 line (joined on the factory's first publish 2026-11-26) |
 
 The `linux-musl` legs are the musl dispatch tier (tebako#1169): the
@@ -25,7 +25,10 @@ staging, the dispatch smoke — re-run on a musl HOST, an alpine:3.21
 container per musl arch (GitHub ships no musl runner). The java, jruby,
 and python musl legs ride the factories' first self-contained
 musl-published lines (the gnu-era pins predate the musl pairs or, for
-python's v0.3.3, a musl exe that still linked libintl); the tier is
+python's v0.3.3, a musl exe that still linked libintl), and node's and
+bun's ride the first lines whose images close the C++ runtime gap;
+ruby's, php's, and R's ride their pinned lines verbatim — those pins
+already carry musl pairs. The tier is
 acceptance-only — its payloads never join the publish set.
 
 ## Why this suite exists
