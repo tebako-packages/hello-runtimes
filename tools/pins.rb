@@ -30,6 +30,10 @@
 #   --env APP TRIPLET     the leg's env (KEY=value lines for GITHUB_ENV)
 #   --runtimes APP        "<version> <tebako> <release>" per line (the
 #                         leg's stage+smoke loop)
+#   --engine-version APP  the app's FIRST runtime version — the engine
+#                         surface's version-chain pin (spec 07 §10's
+#                         first link: TEBAKO_<ENGINE>_VERSION), derived
+#                         from the same SSOT the payload legs stage
 #   --musl-runtimes APP   the musl leg's stage+smoke loop: the app's
 #                         musl.runtimes when the facet carries its own
 #                         lines (the gnu-era pins predate the factories'
@@ -228,6 +232,9 @@ when "--env"
 when "--runtimes"
   spec = RECIPE.fetch("apps").fetch(ARGV[1])
   emit_runtime_lines(spec.fetch("runtimes"))
+when "--engine-version"
+  app = ARGV[1] or abort "usage: ruby tools/pins.rb --engine-version APP"
+  puts RECIPE.fetch("apps").fetch(app).fetch("runtimes").first.fetch("version")
 when "--musl-runtimes"
   spec = RECIPE.fetch("apps").fetch(ARGV[1])
   emit_runtime_lines(spec.fetch("musl", {}).fetch("runtimes", spec.fetch("runtimes")))
@@ -278,5 +285,5 @@ when "--installer-sources"
     src.fetch("files").each { |path, sha| puts [repo, ref, path, sha].join("\t") }
   end
 else
-  abort "usage: ruby tools/pins.rb [--matrix | --engine-matrix | --musl-matrix | --engine-registries | --platforms APP | --env APP TRIPLET | --runtimes APP | --musl-runtimes APP | --payload-args APP | --installer-env lean|fat | --installer-sources]"
+  abort "usage: ruby tools/pins.rb [--matrix | --engine-matrix | --musl-matrix | --engine-registries | --platforms APP | --env APP TRIPLET | --runtimes APP | --engine-version APP | --musl-runtimes APP | --payload-args APP | --installer-env lean|fat | --installer-sources]"
 end
