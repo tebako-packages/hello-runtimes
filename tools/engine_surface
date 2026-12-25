@@ -205,18 +205,37 @@ covered() {
   case " $platforms " in *" $TRIPLET "*) return 0 ;; *) return 1 ;; esac
 }
 
-say "store config: the ten factory registries; the temurin pin rides the env link"
+say "store config: the ten factory registries; the versioned pins ride the env link"
 # The registries list FLOWS from the Tebakofile's apps.*.factory set
 # (pins.rb --engine-registries). No default registry exists by design —
-# engine resolution reads exactly these. The java pin is the version
-# chain's first link (the env var — a bare version, never
-# payload@version): the temurin flavor line (see the header).
+# engine resolution reads exactly these.
 {
   echo "registries:"
   ruby tools/pins.rb --engine-registries | sed 's/^/  - /'
 } > "$HOME_LOCAL/config.yaml"
 cat "$HOME_LOCAL/config.yaml"
-export TEBAKO_JAVA_VERSION="21.0.12"
+# The versioned arms' engine pins — spec 07 §10's chain first link
+# (TEBAKO_<ENGINE>_VERSION, a bare version, never payload@version: the
+# temurin flavor line is java's), derived from the Tebakofile line the
+# payload legs stage (apps.<app>.runtimes.first; --engine-version) —
+# never a hand-written literal and never the registry's newest: an open
+# constraint answers the newest line, so a factory publishing a new
+# minor turned the php arm red the day php 8.6.1 shipped (2026-12-24) —
+# the surface proves the line the suite pins. The generic arms
+# (ruby/python/node/bun: a `^name [0-9]` shape) keep the open constraint
+# unless listed here.
+ere_escape() { printf '%s' "$1" | sed 's/\./\\./g'; }
+pin_version() { ruby tools/pins.rb --engine-version "$1"; }
+export TEBAKO_JAVA_VERSION="$(pin_version hello-java)"
+export TEBAKO_PHP_VERSION="$(pin_version hello-php)"
+export TEBAKO_JULIA_VERSION="$(pin_version hello-julia)"
+export TEBAKO_R_VERSION="$(pin_version hello-r)"
+export TEBAKO_DOTNET_VERSION="$(pin_version hello-dotnet)"
+JAVA_ERE="$(ere_escape "$TEBAKO_JAVA_VERSION")"
+PHP_LINE_ERE="$(ere_escape "${TEBAKO_PHP_VERSION%.*}")"
+JULIA_LINE_ERE="$(ere_escape "${TEBAKO_JULIA_VERSION%.*}")"
+R_LINE_ERE="$(ere_escape "${TEBAKO_R_VERSION%.*}")"
+DOTNET_ERE="$(ere_escape "$TEBAKO_DOTNET_VERSION")"
 
 # The lazy wire is the default (spec 39's flip); the arm states it
 # EXPLICITLY so a future default change cannot silently un-assert the
@@ -266,7 +285,7 @@ printf '%s\n' "$out_py"
 printf '%s' "$out_py" | grep -q '^encodings$' || die "the hostile-PATH python boot printed no encodings line: $out_py"
 
 say "engine: java (bare + keytool; the temurin pin)"
-run_ok 'openjdk version "21\.0\.12"' run java -version
+run_ok "openjdk version \"$JAVA_ERE\"" run java -version
 run_ok 'Key and Certificate Management Tool' run java:keytool
 
 say "engine: node (bare + the node:node named form)"
@@ -279,7 +298,7 @@ run_ok '^[0-9]+\.[0-9]+\.[0-9]+' run bun:bunx --version
 
 say "engine: php (bare + script + the extension surface)"
 if covered hello-php; then
-  run_wire_ok '^PHP 8\.4\.' run php --version
+  run_wire_ok "^PHP ${PHP_LINE_ERE}\." run php --version
   run_ok '^hello-php-probe$' run php -r 'echo "hello-php-probe\n";'
   # json_encode — a core extension, always present since php 8.0 (the
   # composer-class payload's floor): the extension surface boots.
@@ -293,7 +312,7 @@ fi
 
 say "engine: julia (bare + script)"
 if covered hello-julia; then
-  run_wire_ok '^julia version 1\.13' run julia --version
+  run_wire_ok "^julia version ${JULIA_LINE_ERE}" run julia --version
   run_ok '^hello-julia-probe$' run julia -e 'println("hello-julia-probe")'
 else
   say "engine: julia — skipped on $TRIPLET (the factory publishes no $TRIPLET pair today; the arm covers: $(ruby tools/pins.rb --platforms hello-julia))"
@@ -301,7 +320,7 @@ fi
 
 say "engine: r (bare — the Rscript-shaped front-end)"
 if covered hello-r; then
-  run_wire_ok '^Rscript \(R\) version 4\.6' run r --version
+  run_wire_ok "^Rscript \(R\) version ${R_LINE_ERE}" run r --version
   run_ok '^hello-r-probe$' run r -e 'cat("hello-r-probe\n")'
 else
   say "engine: r — skipped on $TRIPLET (the factory publishes no $TRIPLET pair today; the arm covers: $(ruby tools/pins.rb --platforms hello-r))"
@@ -322,7 +341,7 @@ say "engine: dotnet (bare — the muxer resolves the pinned SDK through the shim
 # dormant era's named red — never silence it, so it becomes the arm's
 # green, never a deleted gate).
 if covered hello-dotnet; then
-  run_ok '^10\.0\.404$' run dotnet --version
+  run_ok "^${DOTNET_ERE}$" run dotnet --version
 else
   say "engine: dotnet — skipped on $TRIPLET (the factory publishes no $TRIPLET pair today; the arm covers: $(ruby tools/pins.rb --platforms hello-dotnet))"
 fi
@@ -380,15 +399,15 @@ run_shim_ok '^pip [0-9]' pip --version
 # arms did — install → registry resolution → the registered shim → the
 # verified output, the task's end-to-end proof per engine.
 if covered hello-php; then
-  run_shim_ok '^PHP 8\.4\.' php --version
+  run_shim_ok "^PHP ${PHP_LINE_ERE}\." php --version
   run_shim_ok '^shim-php-ok$' php -r 'echo "shim-php-ok\n";'
 fi
 if covered hello-julia; then
-  run_shim_ok '^julia version 1\.13' julia --version
+  run_shim_ok "^julia version ${JULIA_LINE_ERE}" julia --version
   run_shim_ok '^shim-julia-ok$' julia -e 'println("shim-julia-ok")'
 fi
 if covered hello-r; then
-  run_shim_ok '^Rscript \(R\) version 4\.6' r --version
+  run_shim_ok "^Rscript \(R\) version ${R_LINE_ERE}" r --version
   run_shim_ok '^shim-r-ok$' r -e 'cat("shim-r-ok\n")'
 fi
 

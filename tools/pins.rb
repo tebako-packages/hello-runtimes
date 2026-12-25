@@ -30,6 +30,10 @@
 #   --env APP TRIPLET     the leg's env (KEY=value lines for GITHUB_ENV)
 #   --runtimes APP        "<version> <tebako> <release>" per line (the
 #                         leg's stage+smoke loop)
+#   --engine-version APP  the app's FIRST runtime version — the engine
+#                         surface's version-chain pin (spec 07 §10's
+#                         first link: TEBAKO_<ENGINE>_VERSION), derived
+#                         from the same SSOT the payload legs stage
 #   --musl-runtimes APP   the musl leg's stage+smoke loop: the app's
 #                         musl.runtimes when the facet carries its own
 #                         lines (the gnu-era pins predate the factories'
@@ -139,6 +143,29 @@ def tool_env(triplet)
   }
 end
 
+# The SBOM smoke tool (recipe sbom.osv_scanner — the publish job's
+# report-only osv-scanner parse proof, the metanorma#168 template shape).
+# The upstream release names assets by GOOS_GOARCH; the map covers the
+# POSIX tool platforms (the publish job runs macos-arm64). Windows hosts
+# never consume the smoke — no keys, never a failure.
+def osv_env(host)
+  osv = RECIPE.dig("sbom", "osv_scanner")
+  return {} unless osv && osv.is_a?(Hash)
+  goos_arch = {
+    "macos-arm64" => "darwin_arm64", "macos-x86_64" => "darwin_amd64",
+    "linux-gnu-x86_64" => "linux_amd64", "linux-gnu-arm64" => "linux_arm64"
+  }[host]
+  return {} unless goos_arch
+  sha = osv.dig("sha256", host) or
+    abort("pins: no sbom.osv_scanner.sha256.#{host} pin in Tebakofile")
+  {
+    "OSV_SCANNER_REPO" => osv.fetch("repo"),
+    "OSV_SCANNER_VERSION" => osv.fetch("version"),
+    "OSV_SCANNER_ASSET" => "osv-scanner_#{goos_arch}",
+    "OSV_SCANNER_SHA256" => sha
+  }
+end
+
 # The installers block's ref aliases resolve here — never a second
 # hand-written copy of a tag the recipe already pins (SSOT).
 def installer_source_ref(src)
@@ -196,7 +223,7 @@ when "--env"
       abort("pins: no leg for app=#{ARGV[1]} triplet=#{ARGV[2]}")
     leg = { "app" => ARGV[1], "engine" => spec.fetch("engine"), "factory" => spec.fetch("factory") }
   end
-  (tool_env(ARGV[2]).to_a + [
+  (tool_env(ARGV[2]).to_a + osv_env(TRIPLET_HOST.fetch(ARGV[2])).to_a + [
     ["APP", leg["app"]], ["ENGINE", leg["engine"]], ["FACTORY_REPO", leg["factory"]],
     ["TRIPLET", ARGV[2]], ["HOST_ID", TRIPLET_HOST.fetch(ARGV[2])],
     ["PKG_VERSION", RECIPE.fetch("version")],
@@ -205,6 +232,9 @@ when "--env"
 when "--runtimes"
   spec = RECIPE.fetch("apps").fetch(ARGV[1])
   emit_runtime_lines(spec.fetch("runtimes"))
+when "--engine-version"
+  app = ARGV[1] or abort "usage: ruby tools/pins.rb --engine-version APP"
+  puts RECIPE.fetch("apps").fetch(app).fetch("runtimes").first.fetch("version")
 when "--musl-runtimes"
   spec = RECIPE.fetch("apps").fetch(ARGV[1])
   emit_runtime_lines(spec.fetch("musl", {}).fetch("runtimes", spec.fetch("runtimes")))
@@ -255,5 +285,5 @@ when "--installer-sources"
     src.fetch("files").each { |path, sha| puts [repo, ref, path, sha].join("\t") }
   end
 else
-  abort "usage: ruby tools/pins.rb [--matrix | --engine-matrix | --musl-matrix | --engine-registries | --platforms APP | --env APP TRIPLET | --runtimes APP | --musl-runtimes APP | --payload-args APP | --installer-env lean|fat | --installer-sources]"
+  abort "usage: ruby tools/pins.rb [--matrix | --engine-matrix | --musl-matrix | --engine-registries | --platforms APP | --env APP TRIPLET | --runtimes APP | --engine-version APP | --musl-runtimes APP | --payload-args APP | --installer-env lean|fat | --installer-sources]"
 end
