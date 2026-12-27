@@ -125,12 +125,18 @@ jobs:
           # terminal, never a refetch (fail closed).
           "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
           "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$TFS_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
           echo "$TFS_SHA256  $TFS_ASSET" >> SHA256PINS
           if command -v sha256sum >/dev/null 2>&1; then sha256sum -c SHA256PINS; else shasum -a 256 -c SHA256PINS; fi
           # The pinned digests must also agree with the release's own
-          # SHA256SUMS (a release-side swap is a mismatch, named).
+          # per-asset .sha256 sidecars (a release-side swap is a mismatch, named).
           for asset in "$TEBAKO_ASSET" "$TFS_ASSET"; do
             want="$(grep "  $asset\$" SHA256PINS | cut -d' ' -f1)"
             got="$(grep "  $asset\$" SHA256SUMS | cut -d' ' -f1 || true)"
@@ -326,12 +332,18 @@ jobs:
           # terminal, never a refetch (fail closed).
           "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
           "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$TFS_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
           echo "$TFS_SHA256  $TFS_ASSET" >> SHA256PINS
           sha256sum -c SHA256PINS
           # The pinned digests must also agree with the release's own
-          # SHA256SUMS (a release-side swap is a mismatch, named).
+          # per-asset .sha256 sidecars (a release-side swap is a mismatch, named).
           for asset in "$TEBAKO_ASSET" "$TFS_ASSET"; do
             want="$(grep "  $asset\$" SHA256PINS | cut -d' ' -f1)"
             got="$(grep "  $asset\$" SHA256SUMS | cut -d' ' -f1 || true)"
@@ -437,7 +449,13 @@ jobs:
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
           "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
           "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$SHIM_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | shasum -a 256 -c -
           echo "$SHIM_SHA256  $SHIM_ASSET" | shasum -a 256 -c -
           chmod +x "$TEBAKO_ASSET" "$SHIM_ASSET"
@@ -584,8 +602,15 @@ jobs:
           helper="$(pwd)/tools/fetch_release_asset"
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
-          for asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET" SHA256SUMS; do
+          for asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET"; do
             "$helper" "$base/$asset" "$asset"
+          done
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET"; do
+            "$helper" "$base/$asset.sha256" "$asset.sidecar"
+            cat "$asset.sidecar" >> SHA256SUMS
           done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | sha256sum -c -
           echo "$TFS_SHA256  $TFS_ASSET" | sha256sum -c -
@@ -673,12 +698,18 @@ jobs:
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
           "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
           "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$SHIM_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" > SHA256PINS
           echo "$SHIM_SHA256  $SHIM_ASSET" >> SHA256PINS
           if command -v sha256sum >/dev/null 2>&1; then sha256sum -c SHA256PINS; else shasum -a 256 -c SHA256PINS; fi
           # The pinned digests must also agree with the release's own
-          # SHA256SUMS (a release-side swap is a mismatch, named).
+          # per-asset .sha256 sidecars (a release-side swap is a mismatch, named).
           for asset in "$TEBAKO_ASSET" "$SHIM_ASSET"; do
             want="$(grep "  $asset\$" SHA256PINS | cut -d' ' -f1)"
             got="$(grep "  $asset\$" SHA256SUMS | cut -d' ' -f1 || true)"
@@ -728,10 +759,16 @@ jobs:
           mkdir -p .tools && cd .tools
           base="https://github.com/tamatebako/tebako/releases/download/$TEBAKO_RELEASE"
           "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c -; else shasum -a 256 -c -; fi; }
           # The pinned digest must also agree with the release's own
-          # SHA256SUMS (a release-side swap is a mismatch, named).
+          # per-asset .sha256 sidecars (a release-side swap is a mismatch, named).
           got="$(grep "  $TEBAKO_ASSET\$" SHA256SUMS | cut -d' ' -f1 || true)"
           [ "$got" = "$TEBAKO_SHA256" ] || { echo "::error::pin mismatch for $TEBAKO_ASSET: Tebakofile=$TEBAKO_SHA256 release=${got:-ABSENT}"; exit 1; }
           chmod +x "$TEBAKO_ASSET"
@@ -803,7 +840,13 @@ jobs:
           "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
           "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
           "$helper" "$base/$TPKG_ASSET" "$TPKG_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET" "$TPKG_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           {
             echo "$TEBAKO_SHA256  $TEBAKO_ASSET"
             echo "$TFS_SHA256  $TFS_ASSET"
@@ -812,7 +855,7 @@ jobs:
           } > SHA256PINS
           if command -v sha256sum >/dev/null 2>&1; then sha256sum -c SHA256PINS; else shasum -a 256 -c SHA256PINS; fi
           # The pinned digests must also agree with the release's own
-          # SHA256SUMS (a release-side swap is a mismatch, named).
+          # per-asset .sha256 sidecars (a release-side swap is a mismatch, named).
           for asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET" "$TPKG_ASSET"; do
             want="$(grep "  $asset\$" SHA256PINS | cut -d' ' -f1)"
             got="$(grep "  $asset\$" SHA256SUMS | cut -d' ' -f1 || true)"
@@ -1057,7 +1100,13 @@ jobs:
           "$helper" "$base/$TFS_ASSET" "$TFS_ASSET"
           "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
           "$helper" "$base/$TPKG_ASSET" "$TPKG_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$TFS_ASSET" "$SHIM_ASSET" "$TPKG_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           {
             echo "$TEBAKO_SHA256  $TEBAKO_ASSET"
             echo "$TFS_SHA256  $TFS_ASSET"
@@ -1229,7 +1278,13 @@ jobs:
           "$helper" "$base/$TEBAKO_ASSET" "$TEBAKO_ASSET"
           "$helper" "$base/$SHIM_ASSET" "$SHIM_ASSET"
           "$helper" "$base/$TPKG_ASSET" "$TPKG_ASSET"
-          "$helper" "$base/SHA256SUMS" SHA256SUMS
+          # The release's write-once per-asset .sha256 sidecars are the trust
+          # anchors (the aggregate SHA256SUMS monolith is retired, tebako#1323).
+          : > SHA256SUMS
+          for sidecar_asset in "$TEBAKO_ASSET" "$SHIM_ASSET" "$TPKG_ASSET"; do
+            "$helper" "$base/$sidecar_asset.sha256" "$sidecar_asset.sidecar"
+            cat "$sidecar_asset.sidecar" >> SHA256SUMS
+          done
           echo "$TEBAKO_SHA256  $TEBAKO_ASSET" | shasum -a 256 -c -
           echo "$SHIM_SHA256  $SHIM_ASSET" | shasum -a 256 -c -
           echo "$TPKG_SHA256  $TPKG_ASSET" | shasum -a 256 -c -
